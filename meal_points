@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""
+WashU Meal Points Tracker
+
+Tells you whether you're ahead of or behind pace on your WashU meal points,
+and how many points you can spend per day for the rest of the semester.
+
+No installs needed: uses only the Python standard library.
+Run it with:  python meal_points.py
+"""
+
+import json
+from datetime import date, datetime
+from pathlib import Path
+
+# Points per semester for each WashU meal plan, 2026-27
+# (from WashU Dining's Fall 2026 Suggested Meal Balance sheet).
+# Update these numbers if Dining changes them.
+MEAL_PLANS = {
+    "Platinum": 3557,
+    "Gold": 3184,
+    "Silver": 2604,
+    "Bronze": 2012,
+    "Apartment": 922,
+    "Off-Campus": 544,
+}
+
+# Meal plan dates.
+# Fall 2026: from WashU Dining's Fall 2026 Suggested Meal Balance sheet.
+# Spring 2027: matches Residential Life's spring occupancy dates (estimate).
+# You can type your own dates when the program asks.
+SEMESTERS = {
+    "Fall 2026": ("2026-08-14", "2026-12-19"),
+    "Spring 2027": ("2027-01-15", "2027-05-13"),
+}
+
+SETTINGS_FILE = Path(__file__).with_name("settings.json")
+
+
+def parse_date(text):
+    return datetime.strptime(text.strip(), "%Y-%m-%d").date()
+
+
+def ask_choice(prompt, options):
+    """Show a numbered menu and return the chosen option."""
+    print(prompt)
+    for i, option in enumerate(options, start=1):
+        print(f"  {i}. {option}")
+    while True:
+        answer = input("Enter a number: ").strip()
+        if answer.isdigit() and 1 <= int(answer) <= len(options):
+            return options[int(answer) - 1]
+        print("Please enter one of the numbers above.")
+
+
+def ask_number(prompt):
+    while True:
+        try:
+            return float(input(prompt).replace(",", "").strip())
+        except ValueError:
+            print("Please enter a number, like 1834.50")
+
+
+def ask_date(prompt, default):
+    answer = input(f"{prompt} [{default}]: ").strip()
+    if not answer:
+        return parse_date(default)
+    try:
+        return parse_date(answer)
+    except ValueError:
+        print("Use the format YYYY-MM-DD. Keeping the default.")
+        return parse_date(default)
+
+
+def setup():
+    """Ask for meal plan and semester dates, then save them."""
+    plans = list(MEAL_PLANS) + ["Custom amount"]
+    plan = ask_choice("\nWhich meal plan do you have?", plans)
+    if plan == "Custom amount":
+        starting_points = ask_number("How many points did you start the semester with? ")
+    else:
+        starting_points = MEAL_PLANS[plan]
+
+    semester = ask_choice("\nWhich semester?", list(SEMESTERS))
+    start_default, end_default = SEMESTERS[semester]
+    print("\nPress Enter to keep the default dates, or type your own (YYYY-MM-DD).")
+    start = ask_date("Meal plan start date", start_default)
+    end = ask_date("Meal plan end date", end_default)
+
+    settings = {
+        "plan": plan,
+        "starting_points": starting_points,
+        "semester": semester,
+        "start": start.isoformat(),
+        "end": end.isoformat(),
+    }
+    SETTINGS_FILE.write_text(json.dumps(settings, indent=2))
+    print(f"\nSaved your settings to {SETTINGS_FILE.name}.")
+    return settings
+
+
+def load_settings():
+    if SETTINGS_FILE.exists():
+        settings = json.loads(SETTINGS_FILE.read_text())
+        print(f"Using saved settings: {settings['plan']} plan, {settings['semester']}.")
+        if input("Change them? (y/N): ").strip().lower() == "y":
+            return setup()
+        return settings
+    return setup()
+
+
+def report(settings, balance, today=None):
+    """Work out pace and print the summary."""
+    today = today or date.today()
+    start = parse_date(settings["start"])
+    end = parse_date(settings["end"])
+    starting_points = settings["starting_points"]
+
+    total_days = (end - start).days + 1
+    days_passed = min(max((today - start).days, 0), total_days)
+    days_left = total_days - days_passed  # includes today
+
+    # Where you "should" be if you spent the same amount every day.
+    target_balance = starting_points * (1 - days_passed / total_days)
+    difference = balance - target_balance
+    planned_daily = starting_points / total_days
+    daily_budget = balance / days_left if days_left > 0 else 0
+    spent = starting_points - balance
+    actual_daily = spent / days_passed if days_passed > 0 else 0
+
+    print("\n========== Meal Points Report ==========")
+    print(f"Plan:               {settings['plan']} ({starting_points:,.0f} pts)")
+    print(f"Semester:           {settings['semester']} ({start} to {end})")
+    print(f"Today:              {today}  (day {days_passed + 1} of {total_days})")
+    print(f"Days left:          {days_left}")
+    print("----------------------------------------")
+    print(f"Your balance:       {balance:,.2f} pts")
+    print(f"Target balance:     {target_balance:,.2f} pts")
+
+    if difference >= 0:
+        print(f"Status:             AHEAD by {difference:,.2f} pts (you have extra to spend)")
+    else:
+        print(f"Status:             BEHIND by {-difference:,.2f} pts (slow down a bit)")
+
+    print("----------------------------------------")
+    print(f"Planned pace:       {planned_daily:,.2f} pts/day")
+    if days_passed > 0:
+        print(f"Your actual pace:   {actual_daily:,.2f} pts/day")
+    print(f"You can now spend:  {daily_budget:,.2f} pts/day")
+    print(f"                    {daily_budget * 7:,.2f} pts/week")
+    print("========================================\n")
+
+    if today < start:
+        print("Note: the semester hasn't started yet, so you're compared to a full balance.")
+    if today > end:
+        print("Note: today is after the semester end date. Check your dates.")
+
+
+def main():
+    print("WashU Meal Points Tracker")
+    print("Check your current balance in Atrium or Grubhub first.")
+    settings = load_settings()
+    balance = ask_number("\nWhat is your current meal point balance? ")
+    report(settings, balance)
+
+
+if __name__ == "__main__":
+    main()
