@@ -1,0 +1,70 @@
+# WashU Meal Points Tracker
+
+A simple command-line tool that tells WashU students whether they are ahead of or behind pace on their meal points, and **how many points they can spend per day for the rest of the semester.
+
+## What it shows
+
+- Where your balance *should* be today if you spent evenly all semester
+- Whether you're **ahead** (extra to spend) or **behind** (slow down)
+- Your planned pace vs. your actual pace (points/day)
+- How many points you can spend **per day** and **per week** from now on
+
+## Example
+
+```
+========== Meal Points Report ==========
+Plan:               Silver (2,604 pts)
+Semester:           Spring 2027 (2027-01-15 to 2027-05-13)
+Today:              2027-03-01  (day 46 of 119)
+Days left:          74
+----------------------------------------
+Your balance:       1,500.00 pts
+Target balance:     1,619.29 pts
+Status:             BEHIND by 119.29 pts (slow down a bit)
+----------------------------------------
+Planned pace:       21.88 pts/day
+Your actual pace:   24.53 pts/day
+You can now spend:  20.27 pts/day
+                    141.89 pts/week
+========================================
+```
+
+## How to use
+
+Requires Python 3.8+. No packages to install.
+
+```bash
+git clone https://github.com/<your-username>/washu-meal-points.git
+cd washu-meal-points
+python meal_points.py
+```
+
+1. Pick your meal plan (Platinum, Gold, Silver, Bronze, Apartment, Off-Campus, or a custom amount).
+2. Pick the semester and press Enter to accept the default dates, or type your own.
+3. Enter your current meal point balance.
+
+Your plan and dates are saved to `settings.json`, so next time you only need to type your balance.
+
+## Meal plans included (points per semester)
+
+| Plan | Points |
+| --- | --- |
+| Platinum | 3,557 |
+| Gold | 3,184 |
+| Silver | 2,604 |
+| Bronze | 2,012 |
+| Apartment | 922 |
+| Off-Campus | 544 |
+
+Point amounts and Fall 2026 dates (Aug 14 to Dec 19, 2026) come from WashU Dining's 2026-27 Suggested Meal Balance sheet. Spring 2027 dates (Jan 15 to May 13, 2027) match Residential Life's occupancy calendar and are an estimate. If either changes, update `MEAL_PLANS` or `SEMESTERS` at the top of `meal_points.py`, or type your own dates when prompted.
+
+## How the math works
+
+- **Target balance** = starting points × (days remaining ÷ total days)
+- **Daily budget** = current balance ÷ days remaining (including today)
+
+It assumes even spending every day of the semester, including breaks. If you'll be away for spring break, you'll naturally end up a little ahead.
+
+## Disclaimer
+
+Not affiliated with Washington University in St. Louis or WashU Dining Services.
